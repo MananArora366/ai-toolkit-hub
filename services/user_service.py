@@ -13,7 +13,7 @@ from models.users import get_user_by_username, insert_user
 from models.schema import create_users_table
 
 
-def register_user(username, password, role='user'):
+def register_user(username, password):
     # First check against the current database to avoid duplicate login identities.
     user_exists = get_user_by_username(username)
     if user_exists:
@@ -25,8 +25,8 @@ def register_user(username, password, role='user'):
         bcrypt.gensalt()
     ).decode('utf-8')
 
-    # Insert into the SQL-backed user table for runtime authentication.
-    insert_user(username, password_hash, role)
+    # Public signup always creates a regular account.
+    insert_user(username, password_hash, 'user')
 
     # =========================================================================
     # LEARN: REMOVED — this function used to ALSO append every new credential

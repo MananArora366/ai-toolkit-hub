@@ -19,6 +19,7 @@ st.set_page_config(
 # Check authentication
 if "logged_in" not in st.session_state or not st.session_state.logged_in:
     st.error("Please log in first!")
+    st.info("Go to Home page to login")
     st.stop()
 
 # Initialize API client (Supports NVIDIA NIM or OpenAI)
@@ -73,6 +74,12 @@ with st.sidebar:
     st.subheader("User Info")
     st.write(f"👤 {st.session_state.username}")
     st.write(f"🔑 {st.session_state.role.upper()}")
+    if st.button("Logout", use_container_width=True):
+        st.session_state.logged_in = False
+        st.session_state.username = ""
+        st.session_state.role = ""
+        st.session_state.token = ""
+        st.rerun()
     
     st.markdown("---")
     st.subheader("Domain Selection")

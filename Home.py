@@ -165,12 +165,6 @@ def login_page():
                     key="confirm_password"
                 )
                 
-                role = st.selectbox(
-                    "Select Role",
-                    ["user", "analyst", "admin"],
-                    key="select_role"
-                )
-                
                 submit_reg = st.form_submit_button(
                     "Register",
                     use_container_width=True
@@ -188,8 +182,7 @@ def login_page():
                     else:
                         success, message = register_user(
                             new_username,
-                            new_password,
-                            role
+                            new_password
                         )
                         
                         if success:

@@ -4,8 +4,83 @@ A multi-page Streamlit application with user authentication, a SQLite-backed
 incident and ticket store, Plotly analytics, and an LLM assistant that works
 against OpenAI or any OpenAI-compatible gateway.
 
-Just under 2,000 lines of Python: about 1,500 across `models/`, `services/`,
-`database/` and `pages/`, plus the Streamlit entrypoint.
+Roughly 1,700 lines of Python across `models/`, `services/`, `database/` and
+`pages/`.
+
+---
+
+## 📸 Screenshots
+
+<!-- Run `streamlit run Home.py`, capture with Cmd+Shift+4, save into
+     screenshots/ with these names. -->
+
+| Login | Dashboard |
+| :--- | :--- |
+| ![Login](screenshots/login.png) | ![Dashboard](screenshots/dashboard.png) |
+
+| Analytics | Assistant |
+| :--- | :--- |
+| ![Analytics](screenshots/analytics.png) | ![Chatbot](screenshots/chatbot.png) |
+
+---
+
+## 🧰 Tech stack
+
+| | Role |
+| :--- | :--- |
+| **Streamlit** | The entire UI. Multi-page routing comes from the filenames in `pages/`, so there is no router to write. |
+| **SQLite** | Four tables. Chosen over Postgres because the app is single-file deployable and the data is seeded from CSV. |
+| **bcrypt** | Password hashing. Deliberately slow, which is the property you want. |
+| **PyJWT** | Session tokens. Signed, not encrypted — the payload is readable, the signature is what stops tampering. |
+| **Plotly** | Interactive charts. Picked over matplotlib because hover and zoom matter more than print quality here. |
+| **OpenAI SDK** | The assistant. Points at any OpenAI-compatible base URL, so it also runs against a proxy or a local Ollama. |
+| **pandas** | CSV seeding and the dataframes behind the charts. |
+
+---
+
+## 🏗️ Architecture
+
+Layered on purpose: pages never touch SQL, and models never know a UI exists.
+
+```
+  pages/                    Streamlit UI — one file per page
+  ├── Home.py               login / register
+  ├── 1_Dashboard.py
+  ├── 2_Analytics.py
+  ├── 4_Settings.py
+  └── 5_Chatbot.py
+            │  calls
+            ▼
+  services/                 business logic, no SQL, no Streamlit widgets
+  ├── auth_manager.py       bcrypt hashing, JWT issue/verify, role hierarchy
+  ├── user_service.py       registration, login, lookup
+  └── ai_assistant.py       prompt building, LLM call, timeout fallback
+            │  calls
+            ▼
+  models/                   data access — the only layer that writes SQL
+  ├── users.py
+  ├── incidents.py
+  ├── tickets.py
+  ├── datasets.py
+  └── schema.py             table definitions, seeded from CSV on first run
+            │
+            ▼
+  database/db.py            connection handling
+            │
+            ▼
+  intelligence_platform.db  SQLite
+```
+
+**Why the layers.** The obvious way to write a Streamlit app is to put queries
+straight in the page file, and it works right up until two pages need the same
+query and drift apart. Keeping SQL in `models/` means there is exactly one
+definition of "an open incident", and the pages are thin enough to read in one
+sitting.
+
+**Auth is a service, not a page.** `auth_manager.py` has no Streamlit import at
+all — it takes a password and returns a token. That is what made it testable
+when the JWT signing key turned out to be a placeholder (see **Security
+notes**), and it is why fixing that was a change to one file.
 
 ---
 
@@ -22,18 +97,6 @@ Just under 2,000 lines of Python: about 1,500 across `models/`, `services/`,
   IT operations, with a non-streaming fallback on gateway timeouts.
 * 🌐 **Configurable API base URL** — works with `api.openai.com`, third-party
   proxies, or a local Ollama endpoint.
-
----
-
-## 📸 Screenshots
-
-| Executive Overview & Metrics | Incident & Ticket Analytics |
-| :---: | :---: |
-| ![Executive Overview](assets/screenshots/ai-toolkit-home.png) | ![Incident Analytics](assets/screenshots/ai-toolkit-analytics.png) |
-
-| Operational Security Dashboard | Multi-Domain Authentication |
-| :---: | :---: |
-| ![Security Dashboard](assets/screenshots/ai-toolkit-dashboard.png) | ![Login Screen](assets/screenshots/ai-toolkit-login.png) |
 
 ---
 
@@ -116,6 +179,27 @@ on first launch, seeded from the CSVs in `DATA/`.
 
 ---
 
+## ▶️ Usage
+
+```bash
+streamlit run Home.py          # opens http://localhost:8501
+```
+
+1. **Register** on the Home page. Every signup creates a regular `user`.
+   A trusted operator assigns elevated roles separately in the database.
+2. **Dashboard** — incident and ticket counts, most recent activity.
+3. **Analytics** — Plotly charts over severity, ticket volume and dataset
+   metadata. Filters apply across the page.
+4. **Settings** — profile and preferences.
+5. **Chatbot** — pick a domain (cybersecurity, data science, IT ops) and the
+   assistant is scoped to it. Needs `OPENAI_API_KEY`; every other page works
+   without one.
+
+Data is seeded from CSV the first time the app runs, so there is something to
+look at before you add anything.
+
+---
+
 ## 🔐 Security notes
 
 - Passwords are hashed with `bcrypt` (salted, deliberately slow) — never stored
@@ -125,6 +209,8 @@ on first launch, seeded from the CSVs in `DATA/`.
 - JWTs are signed with HS256 and verified against an explicit algorithm
   allowlist, which prevents the `alg=none` forgery attack.
 - The database is the single source of truth for credentials.
+- Review existing elevated accounts if the database was used with an earlier
+  version that let people choose a role at signup.
 
 ---
 
