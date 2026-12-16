@@ -33,9 +33,17 @@ with st.sidebar:
 
 st.title("Analytics & Reporting")
 
-# Initialize OpenAI client
-api_key = st.secrets.get("OPENAI_API_KEY")
-base_url = st.secrets.get("OPENAI_BASE_URL", "https://api.bluesminds.com/v1")
+# Initialize API client (NVIDIA NIM key preferred, OpenAI-compatible fallback)
+nvidia_key = (
+    st.secrets.get("NVIDIA_API_KEY")
+    or st.secrets.get("Nvidia_api_key")
+    or st.secrets.get("nvidia_api_key")
+)
+api_key = nvidia_key or st.secrets.get("OPENAI_API_KEY")
+if nvidia_key:
+    base_url = st.secrets.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1")
+else:
+    base_url = st.secrets.get("OPENAI_BASE_URL", "https://api.bluesminds.com/v1")
 client = OpenAI(api_key=api_key, base_url=base_url)
 
 def load_csv_data():
